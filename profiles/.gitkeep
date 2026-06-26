@@ -1,0 +1,10 @@
+Campaign profiles live here (Markdown, one file per brand).
+
+This folder is intentionally empty in the open-source repo: profiles contain
+brand/clinic-specific info and are treated as private user data.
+
+To create one:
+  • Use the "Profiles" tab in the web UI to generate a profile from your brand info, or
+  • Follow the schema in skills/suren-seed-comment/references/profile_schema.md
+
+Your .md files here are git-ignored by default (see .gitignore).

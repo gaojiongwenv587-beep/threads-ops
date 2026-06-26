@@ -1,0 +1,44 @@
+# ── Python ──────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# ── Node / frontend build ───────────────────────────────
+web/node_modules/
+web/dist/
+node_modules/
+
+# ── Runtime data & secrets (NEVER commit) ───────────────
+# All runtime state lives in ~/.threads-app/, but guard anyway:
+*.db
+*.sqlite*
+.env
+.env.*
+settings.json
+**/cookies*
+*.token
+*.pem
+
+# ── Brand / private content (bring your own) ────────────
+# Campaign profiles and brand-specific skills are user data:
+profiles/*.md
+!profiles/.gitkeep
+skills/adapt-reply/
+
+# ── Prebuilt third-party binaries (download yourself) ───
+bin/
+
+# ── Packaging output ────────────────────────────────────
+dist/
+build/
+
+# ── OS / editor ─────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
