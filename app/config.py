@@ -19,11 +19,12 @@ ACCOUNTS_PATH = CONFIG_DIR / "accounts.json"
 PROFILES_BROWSER_DIR = CONFIG_DIR / "profiles"   # 每賬號的瀏覽器持久化 profile
 DB_PATH = CONFIG_DIR / "data.db"
 SETTINGS_PATH = CONFIG_DIR / "settings.json"
+REPORTS_DIR = CONFIG_DIR / "reports"             # 生成的 docx 報告存放處
+LOGS_DIR = CONFIG_DIR / "logs"                   # 運行日誌（放用戶數據目錄，抗重啟；按天輪轉）
 
-# 項目內路徑（代碼 / campaign profiles / 日誌）
+# 項目內路徑（代碼 / campaign profiles）
 PROJECT_ROOT = Path(__file__).parent.parent
 CAMPAIGN_PROFILES_DIR = PROJECT_ROOT / "profiles"
-LOGS_DIR = PROJECT_ROOT / "logs"
 WEB_DIST_DIR = PROJECT_ROOT / "web" / "dist"
 
 # FastAPI
@@ -58,6 +59,8 @@ DEFAULT_SETTINGS = {
     "dingtalk_secret": "",
     "dingtalk_keyword": "",
     "dingtalk_at_mobile": "",       # @我的釘釘手機號
+    # 評論表現分析:默認抓取會話賬號(已登錄運營賬號,用於繞過匿名登錄牆)
+    "report_reader_account": "",
 }
 
 
@@ -66,6 +69,7 @@ def ensure_dirs() -> None:
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     PROFILES_BROWSER_DIR.mkdir(parents=True, exist_ok=True)
     LOGS_DIR.mkdir(parents=True, exist_ok=True)
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def slug(name: str) -> str:

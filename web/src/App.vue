@@ -11,6 +11,7 @@ const menus = [
   { index: '/profiles', title: '種草檔案', icon: 'Document' },
   { index: '/nurture', title: '養號管理', icon: 'Refresh' },
   { index: '/monitor', title: '監控', icon: 'Bell' },
+  { index: '/comment-report', title: '評論分析', icon: 'DataAnalysis' },
   { index: '/settings', title: '設定', icon: 'Setting' },
   { index: '/logs', title: '日誌', icon: 'Document' },
 ]

@@ -107,6 +107,23 @@ def _init_db(conn: sqlite3.Connection) -> None:
             UNIQUE(target_id, post_code)
         );
 
+        CREATE TABLE IF NOT EXISTS report_accounts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL,             -- 要分析評論表現的賬號 handle（不帶 @）
+            note TEXT DEFAULT '',
+            enabled INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        );
+
+        CREATE TABLE IF NOT EXISTS report_runs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            filename TEXT NOT NULL,                    -- reports/ 下的 docx 文件名
+            accounts TEXT,                             -- JSON：本次涉及的 handle 列表
+            status TEXT NOT NULL DEFAULT 'running',    -- running | completed | failed
+            result TEXT,                               -- JSON 摘要
+            created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+        );
+
         CREATE INDEX IF NOT EXISTS idx_monitor_posts_target ON monitor_posts(target_id);
         CREATE INDEX IF NOT EXISTS idx_daily_plan_date ON daily_plan(date);
         CREATE INDEX IF NOT EXISTS idx_daily_plan_proj ON daily_plan(project_id, date);
@@ -588,4 +605,64 @@ def list_comments(account: str | None = None, limit: int = 100) -> list[dict]:
             rows = conn.execute(
                 "SELECT * FROM comment_history ORDER BY id DESC LIMIT ?", (limit,)
             ).fetchall()
+        return [dict(r) for r in rows]
+
+
+# ---------------------------------------------------------------------------
+# report（評論表現分析：獨立賬號庫 + 報告歷史）
+# ---------------------------------------------------------------------------
+def add_report_account(username: str, note: str = "") -> int:
+    username = username.lstrip("@").strip()
+    with get_db() as conn:
+        cur = conn.execute(
+            "INSERT INTO report_accounts (username, note) VALUES (?, ?)", (username, note)
+        )
+        return cur.lastrowid
+
+
+def list_report_accounts(only_enabled: bool = False) -> list[dict]:
+    with get_db() as conn:
+        sql = "SELECT * FROM report_accounts"
+        if only_enabled:
+            sql += " WHERE enabled = 1"
+        sql += " ORDER BY id"
+        return [dict(r) for r in conn.execute(sql).fetchall()]
+
+
+def update_report_account(account_id: int, **fields) -> None:
+    if not fields:
+        return
+    cols = ", ".join(f"{k} = ?" for k in fields)
+    with get_db() as conn:
+        conn.execute(f"UPDATE report_accounts SET {cols} WHERE id = ?",
+                     [*fields.values(), account_id])
+
+
+def delete_report_account(account_id: int) -> None:
+    with get_db() as conn:
+        conn.execute("DELETE FROM report_accounts WHERE id = ?", (account_id,))
+
+
+def create_report_run(filename: str, accounts: list[str]) -> int:
+    with get_db() as conn:
+        cur = conn.execute(
+            "INSERT INTO report_runs (filename, accounts) VALUES (?, ?)",
+            (filename, _json.dumps(accounts, ensure_ascii=False)),
+        )
+        return cur.lastrowid
+
+
+def finish_report_run(run_id: int, status: str, result: dict | None = None) -> None:
+    with get_db() as conn:
+        conn.execute(
+            "UPDATE report_runs SET status = ?, result = ? WHERE id = ?",
+            (status, _json.dumps(result or {}, ensure_ascii=False), run_id),
+        )
+
+
+def list_report_runs(limit: int = 30) -> list[dict]:
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM report_runs ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()
         return [dict(r) for r in rows]

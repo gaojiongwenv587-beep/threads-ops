@@ -11,11 +11,35 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api import (
-    accounts, logs, monitor as monitor_api, nurture, plan, profiles, projects, seed, settings,
+    accounts, comment_report, logs, monitor as monitor_api, nurture, plan, profiles,
+    projects, seed, settings,
 )
-from app.config import APP_HOST, APP_PORT, WEB_DIST_DIR, ensure_dirs
+from app.config import APP_HOST, APP_PORT, LOGS_DIR, WEB_DIST_DIR, ensure_dirs
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+def _setup_logging() -> None:
+    """控制台 + 按天輪轉的實體日誌文件（~/.threads-app/logs/app.log，每天午夜輪轉一個，保留 60 天）。"""
+    import logging.handlers
+
+    ensure_dirs()  # 確保 LOGS_DIR 存在
+    fmt = logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s")
+    root = logging.getLogger()
+    root.setLevel(logging.INFO)
+    if any(getattr(h, "_ta_tag", None) == "console" for h in root.handlers):
+        return
+    console = logging.StreamHandler()
+    console.setFormatter(fmt)
+    console._ta_tag = "console"  # type: ignore[attr-defined]
+    root.addHandler(console)
+    fileh = logging.handlers.TimedRotatingFileHandler(
+        LOGS_DIR / "app.log", when="midnight", backupCount=60, encoding="utf-8")
+    fileh.suffix = "%Y-%m-%d"
+    fileh.setFormatter(fmt)
+    fileh._ta_tag = "file"  # type: ignore[attr-defined]
+    root.addHandler(fileh)
+
+
+_setup_logging()
 
 app = FastAPI(title="Threads 運營管理", version="0.1.0")
 
@@ -37,6 +61,7 @@ app.include_router(profiles.router)
 app.include_router(monitor_api.router)
 app.include_router(settings.router)
 app.include_router(logs.router)
+app.include_router(comment_report.router)
 
 
 @app.get("/api/health")
@@ -48,6 +73,14 @@ def health():
 def _startup():
     ensure_dirs()
     from app import monitor, queue
+    from engine import launcher
+    # 開機清理上次進程遺留的「活孤兒鎖」(否則 is_running 誤判、卡死該賬號所有任務)
+    try:
+        n = launcher.clear_orphan_locks()
+        if n:
+            logging.getLogger(__name__).warning("開機清理 %d 個殘留瀏覽器鎖", n)
+    except Exception:  # noqa: BLE001
+        logging.getLogger(__name__).exception("開機清理殘留鎖失敗")
     queue.start()
     monitor.start()
 

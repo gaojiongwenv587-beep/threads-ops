@@ -46,6 +46,13 @@ class EngineContext:
         with contextlib.suppress(Exception):
             self._ctx.close()
         _live.pop(self.name, None)
+        # ⚠️ ctx.close() 偶爾無法徹底終結 Chromium 子進程（異常被 suppress 吞掉），
+        # 殘留進程仍持有 SingletonLock → is_running() 會一直誤判「運行中」，卡死該賬號
+        # 後續所有任務。兜底：關閉後若鎖仍指向存活進程，強制殺進程 + 清鎖。
+        # （匿名 context name="_monitor" 無持久鎖，跳過）
+        if self.name != "_monitor" and _lock_alive(self.name):
+            logger.warning("賬號 %s close() 後瀏覽器進程仍存活，強制清理殘留鎖/進程", self.name)
+            force_kill(self.name)
 
 
 _SINGLETON_FILES = ("SingletonLock", "SingletonCookie", "SingletonSocket")
@@ -155,6 +162,43 @@ def force_kill(name: str) -> None:
             os.kill(pid, signal.SIGKILL)
             logger.warning("強制結束賬號 %s 的瀏覽器進程 pid=%d", name, pid)
     _clear_stale_lock(name)
+
+
+def clear_orphan_locks() -> int:
+    """開機清理殘留的「活孤兒鎖」。
+
+    進程剛啟動時 _live 必為空,任何 profile 目錄裡仍指向存活進程的 SingletonLock,
+    都是上次進程遺留的孤兒瀏覽器(app 被 kill / 機器重啟 / --reload 丟句柄但子進程還在)。
+    這種活鎖會讓 is_running() 永久誤判「運行中」,卡死該賬號後續所有任務。全部強制清理。
+    """
+    import contextlib
+    import signal
+
+    from app.config import PROFILES_BROWSER_DIR
+
+    cleared = 0
+    try:
+        subdirs = [d for d in PROFILES_BROWSER_DIR.iterdir() if d.is_dir()]
+    except OSError:
+        return 0
+    for d in subdirs:
+        try:
+            target = os.readlink(d / "SingletonLock")
+        except OSError:
+            continue  # 無鎖 → 跳過
+        tail = target.rsplit("-", 1)[-1]
+        pid = int(tail) if tail.isdigit() else None
+        if pid and _pid_alive(pid):
+            with contextlib.suppress(OSError):
+                os.kill(pid, signal.SIGKILL)
+            logger.warning("開機清理孤兒瀏覽器：profile=%s pid=%d", d.name, pid)
+        for f in _SINGLETON_FILES:
+            p = d / f
+            with contextlib.suppress(OSError):
+                if p.is_symlink() or p.exists():
+                    p.unlink()
+        cleared += 1
+    return cleared
 
 
 def stop_account(name: str) -> bool:

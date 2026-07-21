@@ -78,6 +78,18 @@ export const monitorApi = {
   status: () => http.get('/monitor/status'),
 }
 
+export const commentReportApi = {
+  accounts: () => http.get('/comment-report/accounts'),
+  addAccount: (payload) => http.post('/comment-report/accounts', payload),
+  updateAccount: (id, payload) => http.put(`/comment-report/accounts/${id}`, payload),
+  removeAccount: (id) => http.delete(`/comment-report/accounts/${id}`),
+  readers: () => http.get('/comment-report/readers'),
+  generate: (payload) => http.post('/comment-report/generate', payload),
+  task: (id) => http.get(`/comment-report/task/${id}`),
+  history: () => http.get('/comment-report/history'),
+  downloadUrl: (filename) => `/api/comment-report/download/${encodeURIComponent(filename)}`,
+}
+
 export const logsApi = {
   runs: (type) => http.get('/logs/runs', { params: type ? { type } : {} }),
   comments: (account) => http.get('/logs/comments', { params: account ? { account } : {} }),
